@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Room</title>
+<meta name="description" content="A calm place to focus: a timer, a to-do list and soft ambient sounds. Everything stays in your browser.">
+<meta name="theme-color" content="#111a24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23111a24'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%237fb2d9' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#111a24; --panel:#18232f; --line:#27374a; --text:#dce6f0; --muted:#8fa3b8;
+  --accent:#7fb2d9; --accent-ink:#0d1620; --done:#5d7186;
+}
+@media (prefers-color-scheme: light){
+  :root{--bg:#eef3f7;--panel:#fff;--line:#d5dfe9;--text:#1c2a38;--muted:#5d7186;--accent:#2f6f9f;--accent-ink:#fff;--done:#8a9bad}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:640px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:1.35rem;font-weight:600;margin:0 0 4px}
+.lead{color:var(--muted);margin:0 0 22px;font-size:.95rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h2{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:600}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* timer */
+.modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.modes button{background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--muted)}
+.modes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.time{font-size:4.6rem;font-weight:300;letter-spacing:.02em;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+.cur{text-align:center;color:var(--muted);min-height:1.6em;margin:2px 0 14px;font-size:.95rem}
+.bar{height:4px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:18px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .5s linear}
+.ctrl{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:transparent;border-radius:10px;padding:9px 18px}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);min-width:120px;font-weight:600}
+.btn:hover{border-color:var(--accent)}
+.meta{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:var(--muted);font-size:.9rem;flex-wrap:wrap;gap:8px}
+.meta label{display:flex;align-items:center;gap:8px}
+.meta input[type=number]{width:64px;background:transparent;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+
+/* sounds */
+.snd{display:grid;grid-template-columns:1fr;gap:10px}
+.s{display:flex;align-items:center;gap:12px}
+.s button{width:104px;flex:none;background:transparent;border:1px solid var(--line);border-radius:10px;padding:7px 0}
+.s button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.s input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+
+/* tasks */
+form.add{display:flex;gap:8px;margin-bottom:12px}
+form.add input{flex:1;min-width:0;background:transparent;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent);flex:none}
+li .t{flex:1;min-width:0;background:none;border:0;text-align:left;padding:2px 0;overflow-wrap:anywhere}
+li.done .t{color:var(--done);text-decoration:line-through}
+li.focus .t{color:var(--accent);font-weight:600}
+li .x{background:none;border:0;color:var(--muted);font-size:1.2rem;padding:2px 8px;border-radius:6px}
+li .x:hover{color:var(--text)}
+.hint{color:var(--muted);font-size:.85rem;margin:10px 0 0}
+.empty{color:var(--muted);padding:6px 0;font-size:.95rem}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:.85rem;padding:0}
+footer{color:var(--muted);font-size:.8rem;text-align:center;margin-top:20px}
+.sr{position:absolute;left:-9999px}
+@media (max-width:480px){.time{font-size:3.6rem}.s button{width:92px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Focus Room</h1>
+  <p class="lead">One thing at a time. Your timer, tasks and sounds are saved only in this browser.</p>
+
+  <section aria-labelledby="h-timer">
+    <h2 id="h-timer">Timer</h2>
+    <div class="modes" role="group" aria-label="Timer mode">
+      <button data-mode="focus" aria-pressed="true">Focus</button>
+      <button data-mode="short" aria-pressed="false">Short break</button>
+      <button data-mode="long" aria-pressed="false">Long break</button>
+    </div>
+    <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+    <div class="cur" id="cur"></div>
+    <div class="bar" aria-hidden="true"><i id="prog"></i></div>
+    <div class="ctrl">
+      <button class="btn main" id="start">Start</button>
+      <button class="btn" id="reset">Reset</button>
+      <button class="btn" id="skip">Skip</button>
+    </div>
+    <div class="meta">
+      <span id="count">Focus sessions today: 0</span>
+      <label>Focus minutes <input type="number" id="mins" min="1" max="180" value="25" aria-label="Focus length in minutes"></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-snd">
+    <h2 id="h-snd">Sounds</h2>
+    <div class="snd" id="snd"></div>
+    <p class="hint">Mix as many as you like. Sounds are made right in your browser, so they work offline.</p>
+  </section>
+
+  <section aria-labelledby="h-tasks">
+    <h2 id="h-tasks">Tasks</h2>
+    <form class="add" id="addf">
+      <label class="sr" for="newtask">New task</label>
+      <input id="newtask" placeholder="What are you working on?" maxlength="200" autocomplete="off">
+      <button class="btn" type="submit">Add</button>
+    </form>
+    <ul id="list"></ul>
+    <p class="hint" id="taskhint">Click a task's name to make it your current focus.</p>
+    <p class="hint"><button class="link" id="clear">Clear completed</button></p>
+  </section>
+
+  <footer>Space starts or pauses the timer. Nothing leaves your device.</footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("focusroom." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("focusroom." + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+
+  /* ================= TIMER ================= */
+  const settings = Object.assign({ focus: 25, short: 5, long: 15 }, store.get("settings", {}));
+  let mode = "focus";
+  let total = settings.focus * 60000;
+  let remaining = total;
+  let endAt = null;
+  let tick = null;
+  let sessions = store.get("sessions", { day: todayKey(), n: 0 });
+  if (sessions.day !== todayKey()) sessions = { day: todayKey(), n: 0 };
+
+  const els = { time: $("#time"), prog: $("#prog"), start: $("#start"), count: $("#count"), mins: $("#mins"), cur: $("#cur") };
+  els.mins.value = settings.focus;
+
+  const fmt = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  };
+  const label = { focus: "Focus", short: "Short break", long: "Long break" };
+
+  function paint() {
+    const t = fmt(remaining);
+    els.time.textContent = t;
+    els.prog.style.width = (total ? (1 - remaining / total) * 100 : 0) + "%";
+    document.title = (endAt ? t + " · " : "") + "Focus Room";
+    els.start.textContent = endAt ? "Pause" : (remaining < total ? "Resume" : "Start");
+    els.count.textContent = "Focus sessions today: " + sessions.n;
+  }
+
+  function setMode(m) {
+    stop();
+    mode = m;
+    total = settings[m] * 60000;
+    remaining = total;
+    document.querySelectorAll(".modes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+    paint();
+  }
+  function stop() { endAt = null; clearInterval(tick); tick = null; }
+  function run() {
+    if (endAt) return;
+    unlockAudio();
+    endAt = Date.now() + remaining;
+    tick = setInterval(() => {
+      remaining = endAt - Date.now();
+      if (remaining <= 0) return finish();
+      paint();
+    }, 250);
+    paint();
+  }
+  function pause() { if (endAt) { remaining = endAt - Date.now(); stop(); paint(); } }
+  function finish() {
+    stop();
+    remaining = 0;
+    chime();
+    if (mode === "focus") {
+      sessions.n++; sessions.day = todayKey(); store.set("sessions", sessions);
+      notify("Focus session complete", "Nice work. Time for a break.");
+      setMode(sessions.n % 4 === 0 ? "long" : "short");
+    } else {
+      notify("Break is over", "Ready when you are.");
+      setMode("focus");
+    }
+  }
+  function notify(title, body) {
+    try { if ("Notification" in window && Notification.permission === "granted") new Notification(title, { body }); } catch (e) {}
+  }
+
+  els.start.onclick = () => {
+    if (endAt) return pause();
+    try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
+    run();
+  };
+  $("#reset").onclick = () => { stop(); remaining = total; paint(); };
+  $("#skip").onclick = () => { stop(); if (mode === "focus") setMode("short"); else setMode("focus"); };
+  document.querySelectorAll(".modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+  els.mins.onchange = () => {
+    let v = Math.round(Number(els.mins.value));
+    if (!(v >= 1)) v = 25;
+    v = Math.min(180, v);
+    els.mins.value = v;
+    settings.focus = v; store.set("settings", settings);
+    if (mode === "focus" && !endAt) { total = v * 60000; remaining = total; paint(); }
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.code !== "Space") return;
+    const tag = (e.target.tagName || "").toLowerCase();
+    if (["input", "textarea", "button", "select"].includes(tag)) return;
+    e.preventDefault(); els.start.click();
+  });
+
+  /* ================= AUDIO ================= */
+  let ctx = null, master = null;
+  function unlockAudio() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 1; master.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx;
+  }
+  function chime() {
+    const c = unlockAudio(); if (!c) return;
+    [523.25, 659.25, 783.99].forEach((f, i) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const t = c.currentTime + i * 0.35;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.12, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + 2);
+    });
+  }
+
+  function noiseBuffer(kind) {
+    const len = ctx.sampleRate * 6, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (kind === "brown") { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+    }
+    // fade ends so the loop has no click
+    const f = 2000;
+    for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[len - 1 - i] *= k; }
+    return buf;
+  }
+  function loop(kind) {
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(kind); s.loop = true; s.start(); return s;
+  }
+  function lfo(freq, depth, target) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; g.gain.value = depth; o.connect(g); g.connect(target); o.start();
+    return o;
+  }
+
+  // each builder returns {out, stop}
+  const BUILD = {
+    rain() {
+      const out = ctx.createGain(), nodes = [];
+      const a = loop("white"), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      hp.type = "highpass"; hp.frequency.value = 900; lp.type = "lowpass"; lp.frequency.value = 7000; g.gain.value = 0.35;
+      a.connect(hp); hp.connect(lp); lp.connect(g); g.connect(out);
+      const b = loop("brown"), lb = ctx.createBiquadFilter(), gb = ctx.createGain();
+      lb.type = "lowpass"; lb.frequency.value = 400; gb.gain.value = 0.25;
+      b.connect(lb); lb.connect(gb); gb.connect(out);
+      nodes.push(a, b);
+      return { out, stop() { nodes.forEach((n) => n.stop()); } };
+    },
+    night() {
+      const out = ctx.createGain(), nodes = [];
+      // soft wind
+      const w = loop("brown"), wl = ctx.createBiquadFilter(), wg = ctx.createGain();
+      wl.type = "lowpass"; wl.frequency.value = 350; wg.gain.value = 0.3;
+      w.connect(wl); wl.connect(wg); wg.connect(out);
+      nodes.push(w, lfo(0.07, 0.12, wg.gain));
+      // crickets
+      const crickets = [4300, 4650, 5000].map((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = f; g.gain.value = 0; o.connect(g); g.connect(out); o.start();
+        nodes.push(o);
+        let alive = true, timer;
+        const chirp = () => {
+          if (!alive) return;
+          const t = ctx.currentTime;
+          for (let k = 0; k < 3; k++) {
+            g.gain.setTargetAtTime(0.018, t + k * 0.09, 0.008);
+            g.gain.setTargetAtTime(0, t + k * 0.09 + 0.045, 0.008);
+          }
+          timer = setTimeout(chirp, 700 + Math.random() * 2200);
+        };
+        timer = setTimeout(chirp, 300 + i * 450 + Math.random() * 800);
+        return () => { alive = false; clearTimeout(timer); };
+      });
+      return { out, stop() { crickets.forEach((c) => c()); nodes.forEach((n) => n.stop()); } };
+    },
+    waves() {
+      const out = ctx.createGain(), n = loop("brown"), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      lp.type = "lowpass"; lp.frequency.value = 600; g.gain.value = 0.35;
+      n.connect(lp); lp.connect(g); g.connect(out);
+      const l1 = lfo(0.11, 0.3, g.gain);
+      const hiss = loop("white"), hp = ctx.createBiquadFilter(), hg = ctx.createGain();
+      hp.type = "bandpass"; hp.frequency.value = 2200; hg.gain.value = 0.05;
+      hiss.connect(hp); hp.connect(hg); hg.connect(out);
+      const l2 = lfo(0.11, 0.04, hg.gain);
+      return { out, stop() { [n, l1, hiss, l2].forEach((x) => x.stop()); } };
+    },
+    brown() {
+      const out = ctx.createGain(), n = loop("brown"), g = ctx.createGain();
+      g.gain.value = 0.5; n.connect(g); g.connect(out);
+      return { out, stop() { n.stop(); } };
+    }
+  };
+
+  const SOUNDS = [
+    { id: "rain", name: "Rain" },
+    { id: "night", name: "Night" },
+    { id: "waves", name: "Waves" },
+    { id: "brown", name: "Soft noise" }
+  ];
+  const mix = store.get("mix", {});
+  const live = {};
+
+  function setSound(id, on, vol) {
+    if (on) {
+      if (!unlockAudio()) return;
+      if (!live[id]) {
+        const s = BUILD[id](), g = ctx.createGain();
+        g.gain.value = 0; s.out.connect(g); g.connect(master);
+        g.gain.setTargetAtTime(vol, ctx.currentTime, 0.4);
+        live[id] = { s, g };
+      } else live[id].g.gain.setTargetAtTime(vol, ctx.currentTime, 0.1);
+    } else if (live[id]) {
+      const { s, g } = live[id]; delete live[id];
+      g.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
+      setTimeout(() => { try { s.stop(); g.disconnect(); } catch (e) {} }, 1500);
+    }
+  }
+
+  const sndBox = $("#snd");
+  SOUNDS.forEach((s) => {
+    const st = mix[s.id] || { on: false, vol: 0.5 };
+    st.on = false; // never autoplay: browsers need a click, and it's kinder
+    mix[s.id] = st;
+    const row = document.createElement("div"); row.className = "s";
+    const b = document.createElement("button"); b.textContent = s.name; b.setAttribute("aria-pressed", "false");
+    const r = document.createElement("input"); r.type = "range"; r.min = 0; r.max = 1; r.step = 0.01; r.value = st.vol;
+    r.setAttribute("aria-label", s.name + " volume");
+    b.onclick = () => {
+      st.on = !st.on; b.setAttribute("aria-pressed", String(st.on));
+      setSound(s.id, st.on, st.vol); store.set("mix", mix);
+    };
+    r.oninput = () => { st.vol = Number(r.value); if (st.on) setSound(s.id, true, st.vol); store.set("mix", mix); };
+    row.append(b, r); sndBox.append(row);
+  });
+
+  /* ================= TASKS ================= */
+  let tasks = store.get("tasks", []);
+  let focusId = store.get("focusId", null);
+  const list = $("#list");
+  const saveTasks = () => { store.set("tasks", tasks); store.set("focusId", focusId); };
+
+  function renderTasks() {
+    list.innerHTML = "";
+    if (!tasks.length) {
+      const li = document.createElement("li"); li.className = "empty"; li.textContent = "No tasks yet. Add the one thing you want to finish."; list.append(li);
+    }
+    tasks.forEach((t) => {
+      const li = document.createElement("li");
+      li.className = (t.done ? "done " : "") + (t.id === focusId ? "focus" : "");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = t.done;
+      cb.setAttribute("aria-label", "Done: " + t.text);
+      cb.onchange = () => { t.done = cb.checked; if (t.done && focusId === t.id) focusId = null; saveTasks(); renderTasks(); };
+      const name = document.createElement("button"); name.className = "t"; name.textContent = t.text;
+      name.title = "Make this my current focus";
+      name.onclick = () => { if (t.done) return; focusId = focusId === t.id ? null : t.id; saveTasks(); renderTasks(); };
+      const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Delete " + t.text);
+      x.onclick = () => { tasks = tasks.filter((k) => k.id !== t.id); if (focusId === t.id) focusId = null; saveTasks(); renderTasks(); };
+      li.append(cb, name, x); list.append(li);
+    });
+    const f = tasks.find((t) => t.id === focusId);
+    els.cur.textContent = f ? "Now: " + f.text : "";
+  }
+  $("#addf").onsubmit = (e) => {
+    e.preventDefault();
+    const inp = $("#newtask"), v = inp.value.trim();
+    if (!v) return;
+    tasks.push({ id: Date.now() + Math.random(), text: v, done: false });
+    inp.value = ""; saveTasks(); renderTasks();
+  };
+  $("#clear").onclick = () => { tasks = tasks.filter((t) => !t.done); saveTasks(); renderTasks(); };
+
+  setMode("focus");
+  renderTasks();
+})();
+</script>
+</body>
+</html>
