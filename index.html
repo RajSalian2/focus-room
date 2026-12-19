@@ -6,6 +6,8 @@
 <title>Focus Room</title>
 <meta name="description" content="A calm place to focus: a timer, a to-do list and soft ambient sounds under a starry sky. Everything stays in your browser.">
 <meta name="theme-color" content="#050b16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23050b16'/%3E%3Cpath d='M20 6a10 10 0 1 0 6 14A8 8 0 0 1 20 6z' fill='%23f3dcb0'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +35,7 @@ section{background:var(--glass);border:1px solid var(--line);border-radius:18px;
   backdrop-filter:blur(10px) saturate(130%);-webkit-backdrop-filter:blur(10px) saturate(130%);
   box-shadow:0 8px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.05);
   transition:border-color .35s ease, box-shadow .35s ease, transform .35s ease;animation:rise .7s ease both}
-#timerbox{animation-delay:.14s}#soundbox{animation-delay:.28s}#taskbox{animation-delay:.2s}
+#timerbox{animation-delay:.14s}#soundbox{animation-delay:.28s}#taskbox{animation-delay:.2s}#progbox{animation-delay:.34s}
 section:hover{border-color:rgba(170,196,240,.38);box-shadow:0 12px 36px rgba(0,0,0,.34),0 0 26px rgba(120,160,230,.12), inset 0 1px 0 rgba(255,255,255,.06);transform:translateY(-2px)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 h2{font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;color:var(--warm);margin:0 0 14px;font-weight:400}
@@ -117,6 +119,29 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
 .presets button[aria-pressed="true"]{border-color:var(--warm);color:var(--warm);background:rgba(243,220,176,.08)}
 .presets button[aria-pressed="true"]::before{content:"\2713  "}
 .sublabel{color:var(--muted);font-size:.9rem;margin:0 0 8px}
+.inst{margin-left:auto;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:3px 15px;font-size:.98rem;transition:all .2s}
+.inst:hover{border-color:var(--accent);color:var(--text)}.inst[hidden]{display:none}
+/* progress */
+.goalrow{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:10px}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);transition:filter .6s ease}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+.ring .rt{stroke:rgba(170,196,240,.15)}
+.ring .rf{stroke:url(#rg);stroke-dasharray:326.7;stroke-dashoffset:326.7;transition:stroke-dashoffset .9s ease}
+.ring.hit svg{filter:drop-shadow(0 0 9px rgba(243,220,176,.65))}
+.rc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.rc b{font-size:2rem;font-weight:400;color:var(--warm)}
+.rc small{color:var(--muted);font-size:.85rem}
+.goalside{display:flex;flex-direction:column;gap:8px;min-width:0}
+.goalside .gl{color:var(--muted);font-size:1rem}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:128px;margin-top:4px}
+.wc{display:flex;flex-direction:column;align-items:center;height:100%;gap:6px;min-width:0}
+.wc .col{width:100%;max-width:36px;flex:1;display:flex;align-items:flex-end;border-radius:9px 9px 4px 4px;background:rgba(170,196,240,.07)}
+.wc .fill{width:100%;height:0;border-radius:9px 9px 4px 4px;background:linear-gradient(0deg,rgba(169,196,245,.5),var(--accent));transition:height .9s ease}
+.wc.today .fill{background:linear-gradient(0deg,rgba(243,220,176,.55),var(--warm))}
+.wc.hit .fill{box-shadow:0 0 12px rgba(243,220,176,.5)}
+.wc span{font-size:.9rem;color:var(--muted)}
+.wc.today span{color:var(--warm)}
 .sr{position:absolute;left:-9999px}
 @media (max-width:480px){.time{font-size:4.2rem}.s button{width:100px}body{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -128,6 +153,7 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
   <header>
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20 4a11 11 0 1 0 8 17A9 9 0 0 1 20 4z" fill="#f3dcb0"/></svg>
     <h1>Focus Room</h1>
+    <button class="inst" id="install" hidden>Install app</button>
   </header>
   <p class="lead">One thing at a time. Your timer, tasks and sounds are saved only in this browser.</p>
 
@@ -188,6 +214,30 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
     <ul id="list"></ul>
     <p class="hint">Click a task's name to make it your current focus.</p>
     <p class="hint"><button class="link" id="clear">Clear completed</button></p>
+  </section>
+
+  <section id="progbox" aria-labelledby="h-prog">
+    <h2 id="h-prog">Your progress</h2>
+    <div class="goalrow">
+      <div class="ring" id="ring" role="img" aria-label="Daily goal progress">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a9c4f5"/><stop offset="1" stop-color="#f3dcb0"/></linearGradient></defs>
+          <circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" id="rf" cx="60" cy="60" r="52"/>
+        </svg>
+        <div class="rc"><b id="rmin">0</b><small id="rof">of 120 min</small></div>
+      </div>
+      <div class="goalside">
+        <div class="gl" id="goalmsg">Today's goal</div>
+        <div class="step" role="group" aria-label="Daily goal in minutes">
+          <button class="sb" id="gdec" aria-label="Lower daily goal">&minus;</button>
+          <div class="val" style="cursor:default;min-width:104px"><span class="num" id="goalnum">120</span><small>min</small></div>
+          <button class="sb" id="ginc" aria-label="Raise daily goal">+</button>
+        </div>
+      </div>
+    </div>
+    <p class="sublabel" style="margin-top:14px">Last 7 days</p>
+    <div class="week" id="week"></div>
+    <p class="hint" id="weektotal"></p>
   </section>
   </div>
   </div>
@@ -278,10 +328,25 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
   const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
 
   /* ---------- TIMER ---------- */
-  const settings = Object.assign({ focus: 25, short: 5, long: 15 }, store.get("settings", {}));
+  const settings = Object.assign({ focus: 25, short: 5, long: 15, goal: 120 }, store.get("settings", {}));
   let mode = "focus", total = settings.focus * 60000, remaining = total, endAt = null, tick = null;
   let sessions = store.get("sessions", { day: todayKey(), n: 0 });
   if (sessions.day !== todayKey()) sessions = { day: todayKey(), n: 0 };
+  // minutes actually spent in focus mode, per day (kept for 60 days)
+  const history = store.get("history", {});
+  let lastTick = 0, lastSave = 0;
+  // merge with what's stored (another tab may have added time), then save
+  const flush = () => {
+    lastSave = Date.now();
+    const saved = store.get("history", {});
+    Object.keys(saved).forEach((k) => { if (!(saved[k] <= (history[k] || 0))) history[k] = saved[k]; });
+    store.set("history", history);
+  };
+  function credit(now) { // timer is running: add the time since the last tick
+    const used = Math.max(0, Math.min(now - lastTick, remaining));
+    lastTick = now;
+    if (mode === "focus" && used > 0) { const k = todayKey(); history[k] = (history[k] || 0) + used; if (now - lastSave > 3000) flush(); }
+  }
   const els = { time: $("#time"), prog: $("#prog"), start: $("#start"), count: $("#count"), cur: $("#cur"), box: $("#timerbox") };
 
   const fmt = (ms) => {
@@ -301,8 +366,10 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
     els.start.textContent = endAt ? "Pause" : (remaining < total ? "Resume" : "Start");
     els.count.textContent = "Focus sessions today: " + sessions.n;
     els.box.classList.toggle("running", !!endAt);
+    paintProgress();
   }
   function setMode(m) {
+    if (endAt) { credit(Date.now()); flush(); }
     stop(); mode = m; total = settings[m] * 60000; remaining = total;
     document.querySelectorAll(".modes button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
     paint();
@@ -311,13 +378,13 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
   function run() {
     if (endAt) return;
     unlockAudio();
-    endAt = Date.now() + remaining;
-    tick = setInterval(() => { remaining = endAt - Date.now(); if (remaining <= 0) return finish(); paint(); }, 250);
+    endAt = Date.now() + remaining; lastTick = Date.now();
+    tick = setInterval(() => { const now = Date.now(); credit(now); remaining = endAt - now; if (remaining <= 0) return finish(); paint(); }, 250);
     paint();
   }
-  function pause() { if (endAt) { remaining = endAt - Date.now(); stop(); paint(); } }
+  function pause() { if (endAt) { credit(Date.now()); flush(); remaining = endAt - Date.now(); stop(); paint(); } }
   function finish() {
-    stop(); remaining = 0; chime();
+    flush(); stop(); remaining = 0; chime();
     if (mode === "focus") {
       sessions.n++; sessions.day = todayKey(); store.set("sessions", sessions);
       notify("Focus session complete", "Nice work. Time for a break.");
@@ -332,7 +399,7 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
     try { if ("Notification" in window && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
     run();
   };
-  $("#reset").onclick = () => { stop(); remaining = total; paint(); };
+  $("#reset").onclick = () => { if (endAt) { credit(Date.now()); flush(); } stop(); remaining = total; paint(); };
   $("#skip").onclick = () => setMode(mode === "focus" ? "short" : "focus");
   document.querySelectorAll(".modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   document.addEventListener("keydown", (e) => {
@@ -341,6 +408,54 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
     if (["input", "textarea", "button", "select"].includes(tag) || e.target.getAttribute("role") === "spinbutton") return;
     e.preventDefault(); els.start.click();
   });
+
+  /* ---------- PROGRESS: goal ring + week ---------- */
+  const ringEl = $("#ring"), rf = $("#rf"), weekEl = $("#week");
+  const cols = Array.from({ length: 7 }, () => {
+    const c = document.createElement("div"); c.className = "wc";
+    c.innerHTML = '<div class="col"><div class="fill"></div></div><span></span>';
+    weekEl.append(c); return c;
+  });
+  const mfmt = (m) => (m >= 60 ? Math.floor(m / 60) + "h " + Math.round(m % 60) + "m" : Math.round(m) + "m");
+  let lastProg = "";
+  function paintProgress() {
+    const now = new Date(), tk = todayKey();
+    const todayMs = history[tk] || 0, goal = settings.goal;
+    const mins = todayMs / 60000, pct = Math.min(1, mins / goal);
+    const sig = [Math.floor(todayMs / 1000), goal, tk].join("|");
+    if (sig === lastProg) return;
+    lastProg = sig;
+    rf.style.strokeDashoffset = 326.7 * (1 - pct);
+    $("#rmin").textContent = Math.floor(mins);
+    $("#rof").textContent = "of " + goal + " min";
+    $("#goalnum").textContent = goal;
+    const hit = mins >= goal;
+    ringEl.classList.toggle("hit", hit);
+    ringEl.setAttribute("aria-label", "Daily goal: " + Math.floor(mins) + " of " + goal + " minutes");
+    $("#goalmsg").textContent = hit ? "Goal reached. Well done." : mfmt(Math.max(0, goal - mins)) + " to go today";
+    const vals = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now); d.setDate(d.getDate() - i);
+      const k = d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+      vals.push({ m: (history[k] || 0) / 60000, l: "SMTWTFS"[d.getDay()], today: i === 0, full: d.toLocaleDateString(undefined, { weekday: "long" }) });
+    }
+    const scale = Math.max(goal, ...vals.map((v) => v.m), 1);
+    let sum = 0;
+    vals.forEach((v, i) => {
+      sum += v.m; const c = cols[i];
+      c.classList.toggle("today", v.today); c.classList.toggle("hit", v.m >= goal);
+      c.querySelector(".fill").style.height = (v.m ? Math.max(4, (v.m / scale) * 100) : 0) + "%";
+      c.querySelector("span").textContent = v.l;
+      c.title = v.full + ": " + mfmt(v.m);
+    });
+    $("#weektotal").textContent = "This week: " + mfmt(sum) + " of focus";
+  }
+  const setGoal = (d) => { settings.goal = Math.max(15, Math.min(600, settings.goal + d)); store.set("settings", settings); paintProgress(); };
+  $("#gdec").onclick = () => setGoal(-15); $("#ginc").onclick = () => setGoal(15);
+  // tidy old history, flush on exit
+  Object.keys(history).forEach((k) => { const [y, m, d] = k.split("-").map(Number); if (Date.now() - new Date(y, m - 1, d).getTime() > 60 * 864e5) delete history[k]; });
+  window.addEventListener("beforeunload", flush);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
 
   /* ---------- FOCUS LENGTH STEPPER ---------- */
   const minsEl = $("#mins");
@@ -414,7 +529,9 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
     for (let i = 0; i < f; i++) { const k = i / f; d[i] *= k; d[len - 1 - i] *= k; }
     return buf;
   }
-  function loop(kind) { const s = ctx.createBufferSource(); s.buffer = noiseBuffer(kind); s.loop = true; s.start(); return s; }
+  const bufCache = {};
+  const getBuf = (kind) => bufCache[kind] || (bufCache[kind] = noiseBuffer(kind));
+  function loop(kind) { const s = ctx.createBufferSource(); s.buffer = getBuf(kind); s.loop = true; s.start(0, Math.random() * 4); return s; }
   function lfo(freq, depth, target) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = freq; g.gain.value = depth; o.connect(g); g.connect(target); o.start(); return o;
@@ -466,13 +583,60 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
       const l2 = lfo(0.11, 0.04, hg.gain);
       return { out, stop() { [n, l1, hiss, l2].forEach((x) => x.stop()); } };
     },
+    wind() {
+      const out = ctx.createGain(), n = loop("white"), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+      bp.type = "bandpass"; bp.frequency.value = 520; bp.Q.value = 0.7; g.gain.value = 0.8;
+      n.connect(bp); bp.connect(g); g.connect(out);
+      const l1 = lfo(0.06, 260, bp.frequency), l2 = lfo(0.09, 0.3, g.gain);
+      return { out, stop() { [n, l1, l2].forEach((x) => x.stop()); } };
+    },
+    fire() {
+      const out = ctx.createGain(), nodes = [];
+      const n = loop("brown"), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      lp.type = "lowpass"; lp.frequency.value = 500; g.gain.value = 0.35;
+      n.connect(lp); lp.connect(g); g.connect(out); nodes.push(n, lfo(0.4, 0.08, g.gain));
+      let alive = true, timer;
+      const pop = () => {
+        if (!alive) return;
+        const s = ctx.createBufferSource(); s.buffer = getBuf("white");
+        const bp = ctx.createBiquadFilter(), pg = ctx.createGain(), t = ctx.currentTime;
+        bp.type = "bandpass"; bp.frequency.value = 1200 + Math.random() * 3500; bp.Q.value = 1.5;
+        pg.gain.setValueAtTime(0, t); pg.gain.linearRampToValueAtTime(0.35 + Math.random() * 1.2, t + 0.002);
+        pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.07);
+        s.connect(bp); bp.connect(pg); pg.connect(out); s.start(t, Math.random() * 4); s.stop(t + 0.14);
+        timer = setTimeout(pop, 30 + Math.random() * (Math.random() < 0.2 ? 700 : 220));
+      };
+      pop();
+      return { out, stop() { alive = false; clearTimeout(timer); nodes.forEach((x) => x.stop()); } };
+    },
+    cafe() {
+      const out = ctx.createGain(), nodes = [];
+      [[420, 1.1, 0.17, 0.9], [760, 1.3, 0.23, 0.8], [1150, 1.5, 0.31, 0.6]].forEach(([f, q, r, gain]) => {
+        const n = loop("white"), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+        bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = q; g.gain.value = gain;
+        n.connect(bp); bp.connect(g); g.connect(out); nodes.push(n, lfo(r, gain * 0.7, g.gain));
+      });
+      let alive = true, timer;
+      const clink = () => {
+        if (!alive) return;
+        const t = ctx.currentTime, f = 2400 + Math.random() * 1600;
+        [f, f * 1.5].forEach((fr, i) => {
+          const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = fr;
+          g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.012 / (i + 1), t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+          o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.4);
+        });
+        timer = setTimeout(clink, 3500 + Math.random() * 7000);
+      };
+      timer = setTimeout(clink, 1500);
+      return { out, stop() { alive = false; clearTimeout(timer); nodes.forEach((x) => x.stop()); } };
+    },
     brown() {
       const out = ctx.createGain(), n = loop("brown"), g = ctx.createGain();
       g.gain.value = 0.5; n.connect(g); g.connect(out);
       return { out, stop() { n.stop(); } };
     }
   };
-  const SOUNDS = [{ id: "rain", name: "Rain" }, { id: "night", name: "Night" }, { id: "waves", name: "Waves" }, { id: "brown", name: "Soft noise" }];
+  const SOUNDS = [{ id: "rain", name: "Rain" }, { id: "night", name: "Night" }, { id: "waves", name: "Waves" }, { id: "wind", name: "Wind" }, { id: "fire", name: "Fireplace" }, { id: "cafe", name: "Cafe" }, { id: "brown", name: "Soft noise" }];
   const mix = store.get("mix", {}), live = {};
   function setSound(id, on, vol) {
     if (on) {
@@ -559,6 +723,20 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
   setMode("focus");
   setMinutes(settings.focus, 0);
   renderTasks();
+
+  /* ---------- INSTALL AS AN APP ---------- */
+  let deferred = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; $("#install").hidden = false; });
+  window.addEventListener("appinstalled", () => { deferred = null; $("#install").hidden = true; });
+  $("#install").onclick = async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { await deferred.userChoice; } catch (e) {}
+    deferred = null; $("#install").hidden = true;
+  };
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
 })();
 </script>
 </body>
