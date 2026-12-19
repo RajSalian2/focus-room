@@ -21,7 +21,9 @@ html{-webkit-text-size-adjust:100%;background:#050b16}
 body{margin:0;color:var(--text);font:21px/1.5 var(--font);min-height:100vh;
   background:linear-gradient(180deg,#02050c 0%,#06101f 45%,#0b1b30 100%) fixed;letter-spacing:.01em}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-main{position:relative;z-index:1;max-width:640px;margin:0 auto;padding:30px 16px 64px}
+main{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:30px 16px 64px}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}main{max-width:640px}}
 header{display:flex;align-items:center;gap:12px;margin-bottom:4px;animation:rise .7s ease both}
 header svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 8px rgba(243,220,176,.55))}
 h1{font-size:2.1rem;font-weight:400;margin:0;line-height:1.1}
@@ -31,7 +33,7 @@ section{background:var(--glass);border:1px solid var(--line);border-radius:18px;
   backdrop-filter:blur(10px) saturate(130%);-webkit-backdrop-filter:blur(10px) saturate(130%);
   box-shadow:0 8px 30px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.05);
   transition:border-color .35s ease, box-shadow .35s ease, transform .35s ease;animation:rise .7s ease both}
-section:nth-of-type(1){animation-delay:.14s}section:nth-of-type(2){animation-delay:.26s}section:nth-of-type(3){animation-delay:.38s}
+#timerbox{animation-delay:.14s}#soundbox{animation-delay:.28s}#taskbox{animation-delay:.2s}
 section:hover{border-color:rgba(170,196,240,.38);box-shadow:0 12px 36px rgba(0,0,0,.34),0 0 26px rgba(120,160,230,.12), inset 0 1px 0 rgba(255,255,255,.06);transform:translateY(-2px)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 h2{font-size:1.05rem;letter-spacing:.14em;text-transform:uppercase;color:var(--warm);margin:0 0 14px;font-weight:400}
@@ -108,7 +110,13 @@ li .x:hover{color:#ffb4a8;transform:rotate(90deg)}
 .empty{color:var(--muted);padding:6px 0;animation:rise .5s ease both}
 .link{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:.95rem;padding:0}
 .link:hover{color:var(--text)}
-footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;animation:rise .7s .5s ease both}
+.under{color:var(--muted);font-size:.95rem;text-align:center;margin:-6px 0 18px;animation:rise .7s .3s ease both}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.presets button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:2px 13px;font-size:.98rem;transition:all .22s ease}
+.presets button:hover{border-color:var(--accent);color:var(--text);transform:translateY(-1px)}
+.presets button[aria-pressed="true"]{border-color:var(--warm);color:var(--warm);background:rgba(243,220,176,.08)}
+.presets button[aria-pressed="true"]::before{content:"\2713  "}
+.sublabel{color:var(--muted);font-size:.9rem;margin:0 0 8px}
 .sr{position:absolute;left:-9999px}
 @media (max-width:480px){.time{font-size:4.2rem}.s button{width:100px}body{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -123,6 +131,8 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;ani
   </header>
   <p class="lead">One thing at a time. Your timer, tasks and sounds are saved only in this browser.</p>
 
+  <div class="cols">
+  <div class="left">
   <section id="timerbox" aria-labelledby="h-timer">
     <h2 id="h-timer">Timer</h2>
     <div class="modes" role="group" aria-label="Timer mode">
@@ -156,15 +166,20 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;ani
       </div>
     </div>
   </section>
+  <p class="under">Press Space to start or pause the timer.</p>
 
-  <section aria-labelledby="h-snd">
+  <section id="soundbox" aria-labelledby="h-snd">
     <h2 id="h-snd">Sounds</h2>
     <div class="snd" id="snd"></div>
     <p class="hint">Mix as many as you like. Sounds are made right in your browser, so they work offline.</p>
   </section>
+  </div>
 
-  <section aria-labelledby="h-tasks">
+  <div class="right">
+  <section id="taskbox" aria-labelledby="h-tasks">
     <h2 id="h-tasks">Tasks</h2>
+    <p class="sublabel" id="presetlabel">Quick add. Tap to add or remove.</p>
+    <div class="presets" id="presets" role="group" aria-labelledby="presetlabel"></div>
     <form class="add" id="addf">
       <label class="sr" for="newtask">New task</label>
       <input id="newtask" placeholder="Add a task..." maxlength="200" autocomplete="off">
@@ -174,8 +189,8 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;ani
     <p class="hint">Click a task's name to make it your current focus.</p>
     <p class="hint"><button class="link" id="clear">Clear completed</button></p>
   </section>
-
-  <footer>Space starts or pauses the timer. Nothing leaves your device.</footer>
+  </div>
+  </div>
 </main>
 
 <script>
@@ -491,10 +506,23 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;ani
   let tasks = store.get("tasks", []), focusId = store.get("focusId", null);
   const list = $("#list");
   const saveTasks = () => { store.set("tasks", tasks); store.set("focusId", focusId); };
+  let lastId = 0;
+  const uid = () => (lastId = Math.max(Date.now(), lastId + 1));
+  const PRESETS = ["Study session", "Read a chapter", "Revise notes", "Homework", "Reply to emails", "Plan tomorrow", "Stretch and drink water", "Tidy my desk"];
+  const presetBox = $("#presets"), presetBtns = PRESETS.map((name) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.setAttribute("aria-pressed", "false");
+    b.onclick = () => {
+      const ex = tasks.find((t) => t.text === name && !t.done);
+      if (ex) { if (focusId === ex.id) focusId = null; tasks = tasks.filter((t) => t !== ex); saveTasks(); renderTasks(); }
+      else { const t = { id: uid(), text: name, done: false }; tasks.push(t); saveTasks(); renderTasks(t.id); }
+    };
+    presetBox.append(b); return b;
+  });
   function syncFocus() {
     [...list.children].forEach((li) => { if (li.dataset.id) li.classList.toggle("focus", Number(li.dataset.id) === focusId); });
     const f = tasks.find((t) => t.id === focusId);
     els.cur.textContent = f ? "Now: " + f.text : "";
+    presetBtns.forEach((b) => b.setAttribute("aria-pressed", String(tasks.some((t) => t.text === b.textContent && !t.done))));
   }
   function renderTasks(newId) {
     list.innerHTML = "";
@@ -523,7 +551,7 @@ footer{color:var(--muted);font-size:.95rem;text-align:center;margin-top:22px;ani
     e.preventDefault();
     const inp = $("#newtask"), v = inp.value.trim();
     if (!v) return;
-    const t = { id: Date.now(), text: v, done: false };
+    const t = { id: uid(), text: v, done: false };
     tasks.push(t); inp.value = ""; saveTasks(); renderTasks(t.id);
   };
   $("#clear").onclick = () => { tasks = tasks.filter((t) => !t.done); saveTasks(); renderTasks(); };
